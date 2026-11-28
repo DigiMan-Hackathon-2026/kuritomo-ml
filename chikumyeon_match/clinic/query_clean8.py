@@ -10,15 +10,21 @@ from query_clean7 import _acro7
 EN = {'wellness': 'ウェルネス', 'aesthetic': 'エステティック', 'derma': 'ダーマ', 'plastic': 'プラスティック',
       'surgery': 'サージェリー', 'dental': 'デンタル', 'hair': 'ヘア', 'face': 'フェイス', 'body': 'ボディ',
       'forever': 'フォーエバー', 'ever': 'エバー', 'shine': 'シャイン', 'pure': 'ピュア', 'mint': 'ミント'}
-SKIP = {'clinic', 'hospital', 'medical', 'center', 'centre', 'gangnam', 'seoul', 'myeongdong', 'hongdae', 'sinsa',
+# 병원 이름에 흔히 붙는 일반 영어 낱말: 소리로 바꿔 붙이면 이름과 상관없는 글자가 늘어 점수가 떨어짐 (v1.2 PLADEN PLASTIC SURGERY 회귀)
+SKIP = {'clinic', 'clinics', 'hospital', 'medical', 'center', 'centre', 'plastic', 'surgery', 'dermatology', 'dermatologic', 'skin', 'beauty',
+        'aesthetic', 'aesthetics', 'cosmetic', 'dental', 'laser', 'care', 'the', 'and', 'of', 'gangnam', 'seoul', 'myeongdong', 'hongdae', 'sinsa',
         'apgujeong', 'cheongdam', 'korea', 'branch', 'dr', 'st', 'myeong', 'dong', 'gu', 'ro', 'gil', 'station', 'store'}
 
 
 def en_kana(w):
     lw = w.lower()
-    if lw in SKIP or (len(lw) < 4 and lw not in ('and', 'the')):
+    if lw in SKIP - {'and', 'the'} or (len(lw) < 4 and lw not in ('and', 'the')):
         return None
     return EN.get(lw) or alkana.get_kana(lw)
+
+
+def _word(t):   # 3글자 이상 영어 낱말(사전에 있음)은 알파벳 이름으로 읽지 않음 (SKIN→에스케이아이엔 방지). AND는 アンド로 읽힘
+    return len(t) >= 3 and (t.lower() in SKIP or bool(alkana.get_kana(t.lower())))
 
 
 def _lower_acro(t):
@@ -33,11 +39,11 @@ def aug8(c):
     kana_s = ''.join(kana) if len(kana) >= 1 else ''
     letters = []
     for t in toks:
-        if _acro7(t) or _lower_acro(t):
+        if (_acro7(t) and not _word(t)) or _lower_acro(t):
             letters.append(''.join(Q.KO_LETTER[ch] for ch in t.upper()))
         elif re.fullmatch(r'[一-鿿]+', t) and not re.search(r'医院|美容|外科|皮膚|整形|病院', t):
             letters.append(re.sub(r'[一-鿿]', '', Q._hanja.translate(t, 'substitution')))
-    let_s = ''.join(letters) if any(_acro7(t) or _lower_acro(t) for t in toks) else ''
+    let_s = ''.join(letters) if any((_acro7(t) and not _word(t)) or _lower_acro(t) for t in toks) else ''
     return ' '.join(x for x in [kana_s, let_s] if len(x) >= 2)
 
 

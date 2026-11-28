@@ -15,6 +15,7 @@ import pandas as pd
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _lock = threading.Lock()
+MAYBE_MIN = 0.3   # 되묻기여도 이 확률 이상이면 maybe 후보를 함께 돌려줌
 
 CARD_CODE = {'확인': 'confirm', '브랜드 확인': 'brand_confirm', '후보': 'candidates', '되묻기': 'ask'}
 
@@ -83,6 +84,8 @@ class _Clinic:
                    'prob': round(float(p[n]), 4), 'top1': self._row(int(pick[n]), sc.get(pick[n])),
                    'candidates': [self._row(j, sc.get(j)) for j in cands[:top_k]],
                    'blocked': {'out_of_scope': bool(oos[n]), 'short_acronym': bool(short[n]), 'branch_unclear': bool(nob[n])}}
+            # v1.2.1: 되묻기라도 확률 0.3 이상이면 "혹시 이곳인가요?" 후보 3개를 함께 줌 (실제 광고에서 되묻기의 약 60%가 1등이 정답)
+            res['maybe'] = res['candidates'][:3] if (cards[n] == '되묻기' and p[n] >= MAYBE_MIN and not oos[n]) else []
             if cards[n] == '브랜드 확인':
                 g = d3.BG[pick[n]]
                 res['branches'] = [self._row(int(j)) for j in np.where(d3.BG == g)[0]]
@@ -162,6 +165,7 @@ class _Drug:
             if hit is not None and hit in self.rb2.seq_i:
                 j = int(self.rb2.seq_i[hit])
                 res.update({'card': '확인', 'card_code': 'confirm', 'prob': 1.0, 'source': 'insurance_code', 'top1': self._row(j)})
+            res['maybe'] = res['candidates'][:3] if (res['card'] == '되묻기' and res['prob'] >= MAYBE_MIN) else []
             if with_info:
                 res['info'] = self.info.get(res['top1']['item_seq'])
             out.append(res)
