@@ -25,23 +25,23 @@ def _iso(cal, x):
 
 
 # =====================================================================
-# 병원 매칭 (모델 A, dev6)
+# 병원 매칭 (모델 A, v1.1 = dev7 모델 + 영문 약자·영어 낱말 읽기)
 # =====================================================================
 class _Clinic:
     def __init__(self):
         sys.path.insert(0, os.path.join(_HERE, 'clinic'))
         import lightgbm as lgb
-        import dev3, dev4, dev6, branch_cue
-        from query_clean import clean_query_aug
+        import dev3, dev4, branch_cue, acro_index
+        from query_clean8 import clean_query_aug8
         from scope_rule import OUT_OF_SCOPE
         self.dev3, self.dev4, self.branch_cue = dev3, dev4, branch_cue
-        self.clean, self.oos_re = clean_query_aug, OUT_OF_SCOPE
+        self.clean, self.oos_re = clean_query_aug8, OUT_OF_SCOPE
         self.pool = dev3.pool
         md = os.path.join(_HERE, 'models', 'clinic')
         self.booster = lgb.Booster(model_file=os.path.join(md, 'lightgbm.txt'))
         self.cal = json.load(open(os.path.join(md, 'calibration.json')))
         self.card = json.load(open(os.path.join(md, 'card.json')))
-        self.idx = dev6.index_with_lw(dev3.SOURCES)
+        self.idx = acro_index.index_with_acro(dev3.SOURCES)
 
     def _row(self, j, score=None):
         p = self.pool
@@ -108,6 +108,10 @@ class _Drug:
         e = pd.read_csv(os.path.join(_HERE, 'data', 'drug', 'edi_index.csv'), dtype=str)
         e = e[e.unique.str.lower() == 'true']
         self.edi = dict(zip(e.code, e.seq))
+        import drug_info, ingr_match
+        self.info = drug_info.DrugInfo()
+        self.im = ingr_match
+        self.vocab = ingr_match.Vocab()
 
     def _row(self, j, score=None):
         p = self.pool
@@ -130,7 +134,7 @@ class _Drug:
         pq = self.rb2.per_query(X, qid, y, s, len(x))
         return qid, cand, s, pq, self._prob(pq)
 
-    def run(self, fronts, backs=None, top_k=20):
+    def run(self, fronts, backs=None, top_k=20, with_info=True):
         fronts = [str(f) for f in fronts]
         backs = [str(b or '') for b in (backs or [''] * len(fronts))]
         x = pd.DataFrame({'query': fronts, 'ingr_hint': backs, 'gold_seq': 'NONE'})
@@ -158,6 +162,8 @@ class _Drug:
             if hit is not None and hit in self.rb2.seq_i:
                 j = int(self.rb2.seq_i[hit])
                 res.update({'card': '확인', 'card_code': 'confirm', 'prob': 1.0, 'source': 'insurance_code', 'top1': self._row(j)})
+            if with_info:
+                res['info'] = self.info.get(res['top1']['item_seq'])
             out.append(res)
         return out
 
@@ -191,14 +197,45 @@ def match_clinic(text, area_hint: str = '', top_k: int = 20):
     return r if many else r[0]
 
 
-def match_drug(front, back=None, top_k: int = 20):
+def match_drug(front, back=None, top_k: int = 20, with_info: bool = True):
     """약 상자·약봉투에서 읽은 약 이름(한국어·일본어 표기) → 식약처 허가 제품.
-    front: 앞면(이름) 글자, back: 뒷면·옆면 글자(성분 등, 없으면 None). 리스트도 됩니다."""
+    front: 앞면(이름) 글자, back: 뒷면·옆면 글자(성분 등, 없으면 None). 리스트도 됩니다.
+    with_info=True 이면 1등 약의 카드용 정보(효능·주의·일본어 고정 문구)를 'info'에 붙입니다."""
     many = isinstance(front, (list, tuple))
     fronts = list(front) if many else [front]
     backs = (list(back) if isinstance(back, (list, tuple)) else [back] * len(fronts))
-    r = _drug().run(fronts, backs, top_k)
+    r = _drug().run(fronts, backs, top_k, with_info)
     return r if many else r[0]
+
+
+def drug_info(item_seq):
+    """품목기준코드 → 카드용 정보. 일반약(e약은요): 효능·사용법·주의·상호작용·부작용·보관 + 일본어 고정 문구.
+    전문약: 허가 효능효과 요약 + 「処方薬です…」. 없는 코드는 None."""
+    return _drug().info.get(item_seq)
+
+
+def match_ingredients_ja(ingredients):
+    """일본 약 성분표의 성분 이름 목록(예: ['アセトアミノフェン', 'イブプロフェン']) → 한국 허가 성분(영문 본체).
+    base가 None이면 연결하지 못한 성분(생약 등) → '확인 못 한 성분'으로 보여 주세요."""
+    return _drug().vocab.match(list(ingredients))
+
+
+def similar_korean_drugs(ingredients_ja, top: int = 3, otc_only: bool = True):
+    """흐름 B: 일본 약 성분과 겹치는 한국 약. 같은 조합 → 많이 겹침 → 일반약 → 정보 있는 약 순, 브랜드당 하나."""
+    D = _drug()
+    bases = [m['base'] for m in D.vocab.match(list(ingredients_ja))]
+    return D.vocab.overlap_products(bases, top=top, otc_only=otc_only)
+
+
+def compare_ingredients(item_seq, ingredients_ja):
+    """흐름 A: 받은 한국 약(품목기준코드)과 일본 약 성분표의 겹치는 성분.
+    결과: overlap [(일본 성분, 한국 성분)], jp_unmatched [연결 못 한 일본 성분]"""
+    D = _drug()
+    info = D.info.get(item_seq)
+    if not info:
+        return None
+    r = D.im.compare('/'.join(info['ingredients_en']), list(ingredients_ja), D.vocab)
+    return {'item_seq': str(item_seq), 'name': info['name'], 'overlap': r['overlap'], 'jp_unmatched': r['jp_unmatched']}
 
 
 def warmup():

@@ -30,19 +30,25 @@
   "skel_jw",
   "skel_len"
  ],
- "threshold_confirm": 0.9550000000000004,
- "threshold_brand_confirm": 0.9700000000000004,
+ "threshold_confirm": 0.9300000000000004,
+ "threshold_brand_confirm": 0.9500000000000004,
  "threshold_candidates": 0.5,
  "aliases_from": [
   "Creatrip",
   "강남구청",
   "관광공사 JPN",
   "관광공사 ENG",
-  "alias_en→가타카나"
+  "alias_en→가타카나",
+  "한글 외래어→가타카나",
+  "한글 알파벳 이름→영문 약자"
  ],
- "n_loanword_clinics": 2587,
- "n_loanword_queries": 4611,
- "n_real_pairs": 16070,
- "val_top1_synthetic": 0.8771,
- "val_top1_loanword": 0.9134
+ "n_acronym_clinics": 161,
+ "n_acronym_queries": 322,
+ "n_real_pairs": 16071,
+ "val_top1_by_kind": {
+  "합성": 0.8573,
+  "영문 실제이름": 0.9665,
+  "외래어 합성": 0.9167,
+  "약자 합성": 0.8971
+ }
 }
