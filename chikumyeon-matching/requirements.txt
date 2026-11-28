@@ -1,0 +1,12 @@
+# 시험한 환경: Python 3.13 (아래 버전으로 tests/run_tests.py 통과)
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.9.1
+scipy==1.18.1
+lightgbm==4.7.0
+catboost==1.2.10
+rapidfuzz==3.14.6
+pykakasi==2.3.0
+hanja==0.15.1
+alkana==0.0.3
+joblib==1.6.0

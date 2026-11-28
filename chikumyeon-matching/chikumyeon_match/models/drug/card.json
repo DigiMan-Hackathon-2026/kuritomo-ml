@@ -1,0 +1,59 @@
+{
+ "task": "B2",
+ "model": "catboost",
+ "features": [
+  "s_text",
+  "gap_text",
+  "rank_text",
+  "q_best",
+  "strength_match",
+  "form_match",
+  "ingredient_match",
+  "company_in_query",
+  "log_brand_products",
+  "is_rx",
+  "aftercare",
+  "q_has_strength",
+  "q_has_form",
+  "same_brand_in_cands",
+  "jw_name",
+  "jw_brand",
+  "ratio",
+  "partial",
+  "token_set",
+  "exact_name",
+  "cand_longer_by",
+  "compat_siblings",
+  "s_skel",
+  "q_is_jp"
+ ],
+ "confidence_inputs": [
+  "s1",
+  "gap",
+  "q_has_strength",
+  "same_brand_in_cands",
+  "log_brand_products",
+  "compat_siblings",
+  "q_is_jp"
+ ],
+ "threshold_confirm": 0.915,
+ "threshold_candidates": 0.5,
+ "test_all": {
+  "top1": 0.883,
+  "confirmed": 0.6579,
+  "confirmed_wrong": 0.0037,
+  "none_confirmed": 0.0
+ },
+ "test_korean": {
+  "top1": 0.9161,
+  "confirmed": 0.7942,
+  "confirmed_wrong": 0.0055,
+  "none_confirmed": 0.0
+ },
+ "test_japanese_synth": {
+  "top1": 0.8,
+  "confirmed": 0.3826,
+  "confirmed_wrong": 0.0,
+  "none_confirmed": 0.0
+ }
+}
