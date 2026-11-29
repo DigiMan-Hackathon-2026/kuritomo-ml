@@ -1,7 +1,7 @@
 """매칭 모델 A 3차 디벨롭: 한자 읽기 · 공식 다국어 별칭 · 실제 쌍 학습 · 브랜드 확인 카드.
 
 공정하게 재는 법 (출처 하나 빼기)
-- 실제 381건의 출처 4개: Creatrip / 강남구청 / 관광공사 일본어 / 관광공사 영어
+- 공개 목록 출처 3개: 강남구청 / 관광공사 일본어 / 관광공사 영어 (v1.2.2부터 Creatrip 제외)
 - 출처 S를 잴 때는 별칭 사전과 실제 학습 쌍을 'S가 아닌 출처'에서만 가져옵니다.
 - 보정·기준값은 합성 val에서만 고릅니다 (실제 데이터로 기준을 고르지 않음).
 
@@ -135,7 +135,7 @@ def top1(score, qid, y, cand):
     return f.s.values, f.y.values.astype(bool), f.c.values.astype(int), rec.values.astype(bool)
 
 
-# ---------- 공개 목록 별칭 (Creatrip·강남구청·관광공사의 외국어 이름 ↔ 명단) ----------
+# ---------- 공개 목록 별칭 (강남구청·관광공사의 외국어 이름 ↔ 명단) ----------
 real = pd.read_csv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'clinic', 'public_aliases.csv'), dtype=str).fillna('')
 
 
@@ -146,7 +146,7 @@ def gy(r):
     return pool.ykiho[m[0]]
 
 
-SOURCES = ['Creatrip', '강남구청', '관광공사 JPN', '관광공사 ENG']
+SOURCES = ['강남구청', '관광공사 JPN', '관광공사 ENG']  # v1.2.2: Creatrip(민간) 별칭 제외
 
 
 def alias_from(srcs):
